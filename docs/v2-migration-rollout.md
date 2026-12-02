@@ -24,7 +24,7 @@ alembic upgrade head
 python -m app.seed
 ```
 
-`python -m app.seed` is idempotent for the curated seed records. Do not run it against an unintended database; confirm `DATABASE_URL` first. In Compose, the API service performs migration and seed as part of its startup command.
+`python -m app.seed` adds curated devices that are missing and leaves existing devices and their evidence unchanged, so restarts keep administrator edits and review holds. To apply an edited spec file to a device that already exists, run `python scripts/seed_from_spec.py <spec.json>` from `api`; that replaces the stored device and its evidence. Do not run it against an unintended database; confirm `DATABASE_URL` first. In Compose, the API service performs migration and seed as part of its startup command.
 
 ## Failure recovery and rollback
 

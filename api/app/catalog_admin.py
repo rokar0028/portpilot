@@ -274,6 +274,26 @@ def _capture_corrections(
         )
 
 
+def _reject_publish_with_open_conflict(
+    session: Session, kind: str, device_id: str, payload: LaptopWrite | AccessoryWrite
+) -> None:
+    if payload.review_status != "verified":
+        return
+    owner = EvidenceConflict.laptop_id if kind == "laptop" else EvidenceConflict.accessory_id
+    fields = session.scalars(
+        select(EvidenceConflict.capability_key).where(owner == device_id, EvidenceConflict.status == "open")
+    ).all()
+    if fields:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "open_conflict_blocks_publication",
+                "message": "Resolve open evidence conflicts before publishing this device.",
+                "fields": sorted(set(fields)),
+            },
+        )
+
+
 def _device_model(entity_type: str):
     return LaptopModel if entity_type == "laptop" else AccessoryModel
 
@@ -531,6 +551,7 @@ def update_laptop(
         raise HTTPException(
             status_code=404, detail={"code": "laptop_not_found", "message": "Laptop not found."}
         )
+    _reject_publish_with_open_conflict(session, "laptop", device_id, payload)
     identity_warnings = _identity_warnings(session, "laptop", payload, exclude_id=device_id)
     _capture_corrections(session, "laptop", device_id, record, payload, actor)
     for field, value in payload.model_dump(exclude={"id", "evidence", "change_reason"}).items():
@@ -583,6 +604,7 @@ def update_accessory(
         raise HTTPException(
             status_code=404, detail={"code": "accessory_not_found", "message": "Accessory not found."}
         )
+    _reject_publish_with_open_conflict(session, "accessory", device_id, payload)
     identity_warnings = _identity_warnings(session, "accessory", payload, exclude_id=device_id)
     _capture_corrections(session, "accessory", device_id, record, payload, actor)
     for field, value in payload.model_dump(exclude={"id", "evidence", "change_reason"}).items():

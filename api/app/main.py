@@ -486,11 +486,8 @@ def accessory_detail(device_id: str, session: Session = Depends(get_session)) ->
     return accessory_read(record)
 
 
-@app.post("/checks", response_model=CheckResponse)
-def check_compatibility(
-    request: CheckRequest,
-    session: Session = Depends(get_session),
-) -> CheckResponse:
+def evaluate_catalogue_check(request: CheckRequest, session: Session) -> dict:
+    """Evaluate a setup against verified catalogue records and attach verified evidence."""
     laptop = session.scalar(
         select(LaptopModel)
         .where(LaptopModel.id == request.laptop_id, LaptopModel.review_status == "verified")
@@ -521,6 +518,15 @@ def check_compatibility(
         for item in [*laptop.evidence, *accessory.evidence]
         if item.review_status == "verified"
     ]
+    return result
+
+
+@app.post("/checks", response_model=CheckResponse)
+def check_compatibility(
+    request: CheckRequest,
+    session: Session = Depends(get_session),
+) -> CheckResponse:
+    result = evaluate_catalogue_check(request, session)
     metrics.record_check(result["verdict"], result["rule_engine_version"])
     check_log_fields = {
         "verdict": result["verdict"],
@@ -561,6 +567,14 @@ def create_result_snapshot(
     request: ResultSnapshotWrite,
     session: Session = Depends(get_session),
 ) -> ResultSnapshotRead:
+    result = evaluate_catalogue_check(
+        CheckRequest(
+            laptop_id=request.laptop_id,
+            accessory_id=request.accessory_id,
+            setup=request.setup,
+        ),
+        session,
+    )
     snapshot_id = f"snap-{uuid4().hex}"
     now = datetime.now(UTC)
     snapshot = ResultSnapshot(
@@ -568,28 +582,28 @@ def create_result_snapshot(
         laptop_id=request.laptop_id,
         accessory_id=request.accessory_id,
         setup=request.setup.model_dump(mode="json"),
-        verdict=request.verdict,
-        summary=request.summary,
-        limits=request.limits,
-        requirements=request.requirements,
-        evidence=[e.model_dump(mode="json") for e in request.evidence],
-        rule_engine_version=request.rule_engine_version,
+        verdict=result["verdict"],
+        summary=result["summary"],
+        limits=result["limits"],
+        requirements=result["requirements"],
+        evidence=[item.model_dump(mode="json") for item in result["evidence"]],
+        rule_engine_version=result["rule_engine_version"],
         created_at=now,
     )
     session.add(snapshot)
     session.commit()
-    log_event("result_snapshot_created", snapshot_id=snapshot_id, verdict=request.verdict)
+    log_event("result_snapshot_created", snapshot_id=snapshot_id, verdict=snapshot.verdict)
     return ResultSnapshotRead(
         id=snapshot.id,
         laptop_id=snapshot.laptop_id,
         accessory_id=snapshot.accessory_id,
         setup=request.setup,
         verdict=snapshot.verdict,
-        evaluation_tier=request.evaluation_tier,
+        evaluation_tier=result["evaluation_tier"],
         summary=snapshot.summary,
         limits=snapshot.limits,
         requirements=snapshot.requirements,
-        evidence=request.evidence,
+        evidence=result["evidence"],
         rule_engine_version=snapshot.rule_engine_version,
         created_at=snapshot.created_at,
     )

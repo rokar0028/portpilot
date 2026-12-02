@@ -114,13 +114,8 @@ def test_create_and_retrieve_result_snapshot(client):
             "refresh_rate_hz": 60,
             "laptop_charging": True,
         },
-        "verdict": "compatible",
-        "summary": "Compatible setup with full charging.",
-        "limits": ["Limit A"],
-        "requirements": [{"requirement": "Thunderbolt 4 cable required"}],
-        "evidence": [],
-        "rule_engine_version": "v0.5.0",
     }
+    checked = client.post("/checks", json=payload).json()
 
     create_resp = client.post("/result-snapshots", json=payload)
     assert create_resp.status_code == 201
@@ -130,16 +125,43 @@ def test_create_and_retrieve_result_snapshot(client):
     assert created_data["laptop_id"] == "apple-macbook-pro-14"
     assert created_data["accessory_id"] == "caldigit-ts4"
     assert created_data["setup"]["external_displays"] == 2
-    assert created_data["verdict"] == "compatible"
-    assert created_data["summary"] == "Compatible setup with full charging."
+    assert {key: created_data[key] for key in checked} == checked
+    assert created_data["evidence"]
 
     # Retrieve snapshot
     get_resp = client.get(f"/result-snapshots/{snapshot_id}")
     assert get_resp.status_code == 200
     retrieved_data = get_resp.json()
     assert retrieved_data["id"] == snapshot_id
-    assert retrieved_data["verdict"] == "compatible"
-    assert retrieved_data["summary"] == "Compatible setup with full charging."
+    assert {key: retrieved_data[key] for key in checked} == checked
+
+
+@pytest.mark.parametrize(
+    "forged",
+    [
+        {"verdict": "compatible"},
+        {"summary": "Totally fine."},
+        {"requirements": []},
+        {"evidence": []},
+        {"evaluation_tier": "verified"},
+        {"rule_engine_version": "9.9.9"},
+    ],
+)
+def test_snapshot_rejects_client_supplied_results(client, forged):
+    payload = {
+        "laptop_id": "apple-macbook-pro-14",
+        "accessory_id": "caldigit-ts4",
+        "setup": {"external_displays": 2},
+        **forged,
+    }
+    assert client.post("/result-snapshots", json=payload).status_code == 422
+
+
+def test_snapshot_requires_catalogue_devices(client):
+    payload = {"laptop_id": "missing", "accessory_id": "caldigit-ts4", "setup": {}}
+    resp = client.post("/result-snapshots", json=payload)
+    assert resp.status_code == 404
+    assert resp.json()["detail"]["code"] == "laptop_not_found"
 
 
 def test_get_nonexistent_snapshot_returns_404(client):

@@ -286,6 +286,61 @@ def test_conflict_lifecycle_keeps_device_hidden_until_explicit_republication(ses
     assert devices(session).laptops == []
 
 
+@pytest.mark.parametrize("entity_type", ["laptop", "accessory"])
+def test_open_conflict_blocks_publication_through_update(session: Session, entity_type: str) -> None:
+    if entity_type == "laptop":
+        payload = verified_laptop(change_reason="Republish after reviewing sources.")
+        create, update, capability = create_laptop, update_laptop, "usb_c_port_count"
+    else:
+        fields = {
+            "model_code": "CH-1",
+            "category": "usb_c_charger",
+            "host_connection": "USB-C",
+            "usb_c_output_max_w": 65,
+        }
+        payload = AccessoryWrite(
+            id="example-charger",
+            brand="Example",
+            name="Example charger",
+            review_status="verified",
+            change_reason="Republish after reviewing sources.",
+            evidence=[evidence(key) for key in fields],
+            **fields,
+        )
+        create, update, capability = create_accessory, update_accessory, "usb_c_output_max_w"
+    create(payload, session)
+    conflict = create_evidence_conflict(
+        EvidenceConflictWrite(
+            entity_type=entity_type,
+            device_id=payload.id,
+            capability_key=capability,
+            claim_a_value="1",
+            claim_a_url="https://example.com/a",
+            claim_a_quality="manufacturer_primary",
+            claim_b_value="2",
+            claim_b_url="https://example.com/b",
+            claim_b_quality="manufacturer_secondary",
+        ),
+        session,
+    )
+
+    with pytest.raises(HTTPException) as blocked:
+        update(payload.id, payload, session)
+    assert blocked.value.status_code == 409
+    assert blocked.value.detail["code"] == "open_conflict_blocks_publication"
+    assert blocked.value.detail["fields"] == [capability]
+    assert update(payload.id, payload.model_copy(update={"review_status": "draft"}), session)
+
+    resolve_evidence_conflict(
+        conflict.id,
+        EvidenceConflictResolve(
+            selected_value="1", rationale="Primary source confirms the value.", reviewer="maintainer"
+        ),
+        session,
+    )
+    assert update(payload.id, payload, session).review_status == "verified"
+
+
 def test_stale_evidence_can_be_found_and_recheck_recorded(session: Session) -> None:
     laptop = create_laptop(verified_laptop(), session)
     evidence_id = next(item.id for item in laptop.evidence if item.capability_key == "model_code")

@@ -720,6 +720,7 @@ def test_macos_mst_multiple_displays_over_usbc_extended_fails() -> None:
 def test_macos_multiple_displays_over_thunderbolt_passes() -> None:
     laptop, accessory = records()
     laptop["operating_system"] = "macOS"
+    laptop["ports"]["usb_c_data_rate_gbps"] = 40
     accessory["host_connection"] = "Thunderbolt 4"
     modes = [
         {"resolution": "1920x1080", "refresh_rate_hz": 60},
@@ -732,6 +733,35 @@ def test_macos_multiple_displays_over_thunderbolt_passes() -> None:
     mst_check = next(item for item in res["requirements"] if item["name"] == "Display topology (MST)")
     assert mst_check["status"] == "passed"
     assert "Thunderbolt" in mst_check["detail"]
+
+
+@pytest.mark.parametrize(
+    ("data_rate", "verdict"),
+    [
+        (40, "compatible"),
+        (20, "insufficient_data"),
+        (10, "insufficient_data"),
+        (5, "insufficient_data"),
+        (None, "insufficient_data"),
+    ],
+)
+def test_thunderbolt_multi_display_requires_a_thunderbolt_capable_laptop(data_rate, verdict) -> None:
+    laptop, accessory = records()
+    laptop["ports"]["usb_c_data_rate_gbps"] = data_rate
+    accessory["host_connection"] = "Thunderbolt 4"
+    res = check(laptop, accessory, external_displays=2, laptop_charging=False)
+    assert res["verdict"] == verdict
+
+
+@pytest.mark.parametrize(("data_rate", "status"), [(40, "passed"), (10, "failed"), (None, "unknown")])
+def test_macos_thunderbolt_topology_depends_on_the_laptop_link(data_rate, status) -> None:
+    laptop, accessory = records()
+    laptop["operating_system"] = "macOS"
+    laptop["ports"]["usb_c_data_rate_gbps"] = data_rate
+    accessory["host_connection"] = "Thunderbolt 4"
+    res = check(laptop, accessory, external_displays=2, display_topology="extended", laptop_charging=False)
+    mst_check = next(item for item in res["requirements"] if item["name"] == "Display topology (MST)")
+    assert mst_check["status"] == status
 
 
 def test_dp_1_2_4k60_lane_bifurcation_reports_limit() -> None:
@@ -877,6 +907,20 @@ def test_macos_single_display_extended_on_multi_port_hub_reports_limit() -> None
     assert mst_check["status"] == "passed"
     assert "one independent extended display" in mst_check["detail"]
     assert any("mirror the first" in limit for limit in res["limits"])
+
+
+def test_single_explicit_display_with_topology_uses_individual_mode_checks() -> None:
+    laptop, accessory = records()
+    mode = {"resolution": "1920x1080", "refresh_rate_hz": 60}
+    without_topology = check(laptop, accessory, displays=[mode])
+    with_topology = check(laptop, accessory, displays=[mode], display_topology="extended")
+    assert with_topology["verdict"] == without_topology["verdict"] == "compatible"
+    names = {item["name"] for item in with_topology["requirements"]}
+    assert {"Laptop display mode", "Accessory display mode"} <= names
+
+    too_fast = {"resolution": "1920x1080", "refresh_rate_hz": 1000}
+    res = check(laptop, accessory, displays=[too_fast], display_topology="extended")
+    assert res["verdict"] == "incompatible"
 
 
 def test_dp_1_2_4k60_lane_bifurcation_includes_requirement_check() -> None:
