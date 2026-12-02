@@ -114,7 +114,7 @@ export default function Home() {
     setError("");
   }
 
-  function updateAccessoryId(value: string) {
+  function updateAccessoryId(value: string): Setup {
     checkRequestVersion.current += 1;
     setLoading(false);
     setAccessoryId(value);
@@ -122,13 +122,16 @@ export default function Home() {
     setSnapshotInfo(null);
     setError("");
     const accessory = catalog?.accessories.find((item) => item.id === value);
+    let nextSetup = setup;
     if (accessory?.category === "usb_c_charger") {
       if (setup.external_displays === 1) {
-        setSetup((prev) => ({ ...prev, external_displays: 0 }));
+        nextSetup = { ...setup, external_displays: 0 };
       }
     } else if (accessory && setup.external_displays === 0) {
-      setSetup((prev) => ({ ...prev, external_displays: 1 }));
+      nextSetup = { ...setup, external_displays: 1 };
     }
+    if (nextSetup !== setup) setSetup(nextSetup);
+    return nextSetup;
   }
 
   function updateSetup(nextSetup: Setup) {
@@ -156,8 +159,8 @@ export default function Home() {
   }
 
   function selectCompatibleAccessory(accId: string) {
-    updateAccessoryId(accId);
-    void runCheck(laptopId, accId, setup);
+    const nextSetup = updateAccessoryId(accId);
+    void runCheck(laptopId, accId, nextSetup);
   }
 
   async function parseDescription() {

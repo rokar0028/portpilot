@@ -115,18 +115,13 @@ class ResultReportRead(BaseModel):
 
 
 class ResultSnapshotWrite(BaseModel):
+    """Snapshot inputs only; the server evaluates the result it stores."""
+
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     laptop_id: str = Field(min_length=1, max_length=120)
     accessory_id: str = Field(min_length=1, max_length=120)
     setup: SetupRequest
-    verdict: Literal["compatible", "compatible_with_limits", "incompatible", "insufficient_data"]
-    evaluation_tier: Literal["verified", "theoretical"] = "verified"
-    summary: str = Field(min_length=1)
-    limits: list[str] = Field(default_factory=list)
-    requirements: list[dict[str, str]] = Field(default_factory=list)
-    evidence: list[SourceEvidenceRead] = Field(default_factory=list)
-    rule_engine_version: str = Field(min_length=1, max_length=40)
 
 
 class ResultSnapshotRead(BaseModel):

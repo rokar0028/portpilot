@@ -85,66 +85,46 @@ LAPTOPS = load_specs_from_directory(SPECS_DIR / "laptops")
 ACCESSORIES = load_specs_from_directory(SPECS_DIR / "accessories")
 
 
-def upsert_records(session: Session) -> None:
-    for source in LAPTOPS:
-        validate_seed_record(source)
-        values = {
-            key: value
-            for key, value in source.items()
-            if key not in {"source_title", "source_url", "excerpt", "evidence", "evidence_excerpts", "kind"}
-        }
-        record = session.merge(LaptopModel(**values))
-        expected_evidence_ids = {f"{source['id']}:{key}" for key in source["evidence"]}
-        session.query(SourceEvidence).filter(
-            SourceEvidence.laptop_id == record.id,
-            SourceEvidence.id.notin_(expected_evidence_ids),
-        ).delete(synchronize_session=False)
-        for capability_key in source["evidence"]:
-            evidence = SourceEvidence(
-                id=f"{source['id']}:{capability_key}",
-                laptop_id=record.id,
-                capability_key=capability_key,
-                source_title=source["source_title"],
-                source_url=source["source_url"],
-                excerpt=source.get("evidence_excerpts", {}).get(capability_key, source["excerpt"]),
-                checked_on=CHECKED_ON,
-                review_status=source.get("review_status", "verified"),
-            )
-            session.merge(evidence)
-
-    for source in ACCESSORIES:
-        validate_seed_record(source)
-        values = {
-            key: value
-            for key, value in source.items()
-            if key not in {"source_title", "source_url", "excerpt", "evidence", "evidence_excerpts", "kind"}
-        }
-        record = session.merge(AccessoryModel(**values))
-        expected_evidence_ids = {f"{source['id']}:{key}" for key in source["evidence"]}
-        session.query(SourceEvidence).filter(
-            SourceEvidence.accessory_id == record.id,
-            SourceEvidence.id.notin_(expected_evidence_ids),
-        ).delete(synchronize_session=False)
-        for capability_key in source["evidence"]:
-            evidence = SourceEvidence(
-                id=f"{source['id']}:{capability_key}",
-                accessory_id=record.id,
-                capability_key=capability_key,
-                source_title=source["source_title"],
-                source_url=source["source_url"],
-                excerpt=source.get("evidence_excerpts", {}).get(capability_key, source["excerpt"]),
-                checked_on=CHECKED_ON,
-                review_status=source.get("review_status", "verified"),
-            )
-            session.merge(evidence)
+def add_missing_records(session: Session) -> int:
+    """Add curated devices that are absent, leaving existing (possibly admin-reviewed) rows untouched."""
+    added = 0
+    for sources, model in ((LAPTOPS, LaptopModel), (ACCESSORIES, AccessoryModel)):
+        for source in sources:
+            validate_seed_record(source)
+            if session.get(model, source["id"]) is not None:
+                continue
+            values = {
+                key: value
+                for key, value in source.items()
+                if key
+                not in {"source_title", "source_url", "excerpt", "evidence", "evidence_excerpts", "kind"}
+            }
+            record = model(**values)
+            record.evidence = [
+                SourceEvidence(
+                    id=f"{source['id']}:{capability_key}",
+                    capability_key=capability_key,
+                    source_title=source["source_title"],
+                    source_url=source["source_url"],
+                    excerpt=source.get("evidence_excerpts", {}).get(capability_key, source["excerpt"]),
+                    checked_on=CHECKED_ON,
+                    review_status=source.get("review_status", "verified"),
+                )
+                for capability_key in source["evidence"]
+            ]
+            session.add(record)
+            added += 1
+    return added
 
 
-def seed() -> None:
+def seed() -> int:
     with SessionLocal() as session:
-        upsert_records(session)
+        added = add_missing_records(session)
         session.commit()
+        return added
 
 
 if __name__ == "__main__":
-    seed()
-    print(f"Seeded {len(LAPTOPS)} laptops and {len(ACCESSORIES)} accessories from {SPECS_DIR}.")
+    added = seed()
+    total = len(LAPTOPS) + len(ACCESSORIES)
+    print(f"Added {added} of {total} curated devices from {SPECS_DIR}; existing devices were left unchanged.")

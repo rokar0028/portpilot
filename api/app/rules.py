@@ -322,7 +322,15 @@ def evaluate(request: CheckRequest, laptop: dict[str, Any], accessory: dict[str,
         os_name = (laptop.get("operating_system") or "").strip().lower()
         is_macos = "macos" in os_name or "os x" in os_name or os_name.startswith("mac")
         host_conn = (accessory.get("host_connection") or "").strip().lower()
-        is_thunderbolt = "thunderbolt" in host_conn or "usb4" in host_conn
+        # A Thunderbolt/USB4 link needs both ends. The laptop's documented data rate settles it at
+        # 40 Gbps and above (capable) or below 20 Gbps (not capable); otherwise it is unknown.
+        host_data_rate = ports.get("usb_c_data_rate_gbps")
+        thunderbolt_link: bool | None = False
+        if "thunderbolt" in host_conn or "usb4" in host_conn:
+            if host_data_rate is None or 20 <= host_data_rate < 40:
+                thunderbolt_link = None
+            else:
+                thunderbolt_link = host_data_rate >= 40
         acc_display_count = outputs.get("display_count") or 0
 
         multi_display_requested = requested_count is not None and requested_count > 1
@@ -340,7 +348,7 @@ def evaluate(request: CheckRequest, laptop: dict[str, Any], accessory: dict[str,
             and not is_display
         )
         if should_evaluate_mst:
-            if is_thunderbolt:
+            if thunderbolt_link is True:
                 add(
                     "Display topology (MST)",
                     "passed",
@@ -356,6 +364,13 @@ def evaluate(request: CheckRequest, laptop: dict[str, Any], accessory: dict[str,
                 limits.append(
                     "On macOS, DisplayLink requires the DisplayLink Manager application to provide "
                     "multiple extended displays."
+                )
+            elif thunderbolt_link is None:
+                add(
+                    "Display topology (MST)",
+                    "unknown",
+                    "The laptop source does not establish Thunderbolt / USB4 support, which macOS needs "
+                    "to drive multiple independent displays through this accessory.",
                 )
             else:
                 topology = setup.display_topology.strip().lower() if setup.display_topology else None
@@ -393,7 +408,7 @@ def evaluate(request: CheckRequest, laptop: dict[str, Any], accessory: dict[str,
         dp_version = ports.get("usb_c_dp_version")
         if (
             dp_version == "1.2"
-            and not is_thunderbolt
+            and thunderbolt_link is False
             and not is_displaylink
             and accessory.get("category") in {"usb_c_hub", "usb_c_dock"}
         ):
@@ -433,9 +448,8 @@ def evaluate(request: CheckRequest, laptop: dict[str, Any], accessory: dict[str,
                     "available peripheral data bandwidth."
                 )
 
-        combined_modes_requested = setup.displays is not None and (
-            len(setup.displays) > 1 or setup.display_topology is not None
-        )
+        # A lone display has no simultaneous configuration, even when a topology is named.
+        combined_modes_requested = setup.displays is not None and len(setup.displays) > 1
 
         if is_displaylink and not combined_modes_requested:
             add(
@@ -598,7 +612,9 @@ def evaluate(request: CheckRequest, laptop: dict[str, Any], accessory: dict[str,
                     "DisplayLink handles multiple displays via host software compression over USB data "
                     "without DisplayPort lane allocation constraints.",
                 )
-            elif is_thunderbolt and (laptop_display_limit is None or requested_count <= laptop_display_limit):
+            elif thunderbolt_link is True and (
+                laptop_display_limit is None or requested_count <= laptop_display_limit
+            ):
                 add(
                     "Combined display mode",
                     "passed",
