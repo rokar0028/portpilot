@@ -338,3 +338,30 @@ def test_gemini_parser_unavailable_on_client_error(monkeypatch):
     with pytest.raises(ParserUnavailable) as exc_info:
         setup_parser.parse_setup("Two 4K monitors")
     assert "unavailable" in str(exc_info.value).lower()
+
+
+def test_deterministic_fallback_parse_extracts_common_fields():
+    parsed = setup_parser._deterministic_fallback_parse("2 4k dell screens and one dell laptop")
+    assert parsed.setup.external_displays == 2
+    assert parsed.setup.resolution == "3840x2160"
+    assert parsed.needs_clarification is True
+    assert "fallback" in parsed.notice.lower()
+
+
+def test_gemini_parser_timeout_uses_deterministic_fallback(monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-key")
+    monkeypatch.delenv("SETUP_PARSER_BASE_URL", raising=False)
+
+    mock_client = MagicMock()
+    mock_client.models.generate_content.side_effect = TimeoutError("Request timed out")
+
+    genai = pytest.importorskip("google.genai")
+    monkeypatch.setattr(genai, "Client", lambda api_key: mock_client)
+
+    parsed = setup_parser.parse_setup("2 4k dell screens and one dell laptop")
+    assert parsed.setup.external_displays == 2
+    assert parsed.setup.resolution == "3840x2160"
+    assert parsed.needs_clarification is True
+    assert "fallback" in parsed.notice.lower()
