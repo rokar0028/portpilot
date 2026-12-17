@@ -133,7 +133,8 @@ def parse_setup(description: str) -> SetupParseResponse:
         except Exception as error:
             err_lower = str(error).lower()
             if isinstance(error, TimeoutError) or any(
-                token in err_lower for token in ("timeout", "timed out", "429", "resource_exhausted")
+                token in err_lower
+                for token in ("timeout", "timed out", "429", "resource_exhausted", "503", "unavailable")
             ):
                 return _deterministic_fallback_parse(description)
             raise ParserUnavailable(
