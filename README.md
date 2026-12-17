@@ -125,7 +125,7 @@ Open http://localhost:3000. Compose waits for PostgreSQL health before starting 
 
 ## Free Render preview configuration
 
-[`render.yaml`](render.yaml) defines the API, Next.js frontend, and PostgreSQL database as free Render resources in Singapore. The web app is deployed on Vercel at https://portpilot-web-rokar0028.vercel.app/. The Render file is an alternative, configuration-only deployment path. Render Free web services sleep after 15 minutes without traffic, and Free Postgres expires after 30 days with no backups. Use this only as a temporary preview and do not store user data there. The API runs migrations and seeds the catalogue when it starts. Deployment still requires this GitHub repository to be connected to Render. See [Preview and release playbook](docs/preview-and-release-playbook.md) for pre-release verification, smoke testing, and rollback procedures.
+[`render.yaml`](render.yaml) defines the API, Next.js frontend, and PostgreSQL database as free Render resources in Singapore. The web app is deployed on Vercel at https://portpilot-web-rokar0028.vercel.app/. The API is deployed on Render at https://portpilot-api-6qrg.onrender.com, using the settings in this file. Render Free web services sleep after 15 minutes without traffic, and Free Postgres expires after 30 days with no backups. Use this only as a temporary preview and do not store user data there. The API runs migrations and seeds the catalogue when it starts. Deployment still requires this GitHub repository to be connected to Render. See [Preview and release playbook](docs/preview-and-release-playbook.md) for pre-release verification, smoke testing, and rollback procedures.
 
 ## Quality commands
 
