@@ -49,7 +49,7 @@ def parse_setup(description: str) -> SetupParseResponse:
             from google import genai
             from google.genai import types
 
-            gemini_model = os.getenv("GEMINI_MODEL") or os.getenv("SETUP_PARSER_MODEL") or "gemini-2.0-flash"
+            gemini_model = os.getenv("GEMINI_MODEL") or os.getenv("SETUP_PARSER_MODEL") or "gemini-3.8-flash"
             client = genai.Client(api_key=gemini_key)
             response = client.models.generate_content(
                 model=gemini_model,
