@@ -4,7 +4,7 @@
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000.svg?logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript 5.7](https://img.shields.io/badge/TypeScript-5.7-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/Pytest-163%20passed-success.svg?logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Tests](https://img.shields.io/badge/Pytest-182%20passed-success.svg?logo=pytest&logoColor=white)](https://docs.pytest.org/)
 [![Accessibility](https://img.shields.io/badge/WCAG%202.1-AA%20Compliant-brightgreen.svg)](https://www.w3.org/WAI/standards-guidelines/wcag/)
 [![License MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -239,7 +239,7 @@ flowchart TD
 - **Evidence-Linked Catalogue:** Every published capability links directly to a verified manufacturer citation URL, verbatim excerpt, and validation timestamp. Specifications are declared as structured JSON documents under `api/specs/laptops/` and `api/specs/accessories/`.
 - **Database Flexibility:** Production deployments utilize PostgreSQL 16 (with connection pooling via `psycopg3`), while local and test workflows leverage isolated SQLite engines.
 - **Reverse Lookup & Instant Search:** Includes reverse capability search via `GET /devices/laptops/{device_id}/compatible-accessories` with dynamic display and power filters, alongside full-text instant search via `GET /devices/search`.
-- **Comprehensive Quality Gates:** 163 backend unit and integration tests, strict Ruff linting and formatting, Playwright end-to-end browser journeys across desktop and mobile viewports, automated WCAG 2.1 AA accessibility assertions, and production Next.js builds.
+- **Comprehensive Quality Gates:** 182 backend unit and integration tests, strict Ruff linting and formatting, Playwright end-to-end browser journeys across desktop and mobile viewports, automated WCAG 2.1 AA accessibility assertions, and production Next.js builds.
 
 ## Operations and monitoring
 
@@ -299,7 +299,7 @@ api/
   app/            FastAPI service, models, rules engine (0.6.0), and observability
   specs/          Declarative JSON device specs (laptops/ and accessories/)
   migrations/     Alembic database schema migrations
-  tests/          Pytest test suite (163 passing unit and integration tests)
+  tests/          Pytest test suite (182 passing unit and integration tests)
   scripts/        Spec validation, evaluation benchmarks, and staleness audits
 web/
   src/
