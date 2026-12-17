@@ -317,6 +317,9 @@ def test_gemini_parser_success(monkeypatch):
     assert parsed.setup.external_displays == 2
     assert parsed.setup.resolution == "3840x2160"
     assert parsed.setup.laptop_charging is True
+    call_config = mock_client.models.generate_content.call_args.kwargs["config"]
+    assert call_config.response_schema is None
+    assert call_config.response_json_schema is not None
 
 
 def test_gemini_parser_unavailable_on_client_error(monkeypatch):

@@ -58,7 +58,7 @@ def parse_setup(description: str) -> SetupParseResponse:
                     system_instruction=SYSTEM_PROMPT,
                     temperature=0.0,
                     response_mime_type="application/json",
-                    response_schema=SetupParseResponse,
+                    response_json_schema=SetupParseResponse.model_json_schema(),
                 ),
             )
             if response.text:
